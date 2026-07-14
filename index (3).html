@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Invader Game</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #111; overflow: hidden; touch-action: none; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { display: block; background-color: #000; max-width: 100%; max-height: 100%; }
+        #ui { position: absolute; top: 10px; left: 10px; color: white; font-family: sans-serif; font-size: 20px; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="ui">SCORE: <span id="score">0</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+
+        // スマホやPCの画面サイズに合わせる
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let score = 0;
+
+        const player = { x: canvas.width / 2 - 20, y: canvas.height - 60, width: 40, height: 20, speed: 5, dx: 0, color: 'lime' };
+        let bullets = [];
+        let aliens = [];
+        let alienDirection = 1;
+        let frameCount = 0;
+
+        // 敵キャラクターの配置
+        function initAliens() {
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    aliens.push({ x: c * 40 + 30, y: r * 30 + 50, width: 30, height: 20, status: 1 });
+                }
+            }
+        }
+
+        // タッチ操作（スマホ用）
+        window.addEventListener('touchstart', (e) => {
+            const touchX = e.touches[0].clientX;
+            player.dx = touchX < canvas.width / 2 ? -player.speed : player.speed;
+        });
+        window.addEventListener('touchend', () => player.dx = 0);
+
+        // キーボード操作（PC用）
+        window.addEventListener('keydown', (e) => {
+            if(e.key === 'ArrowLeft') player.dx = -player.speed;
+            if(e.key === 'ArrowRight') player.dx = player.speed;
+        });
+        window.addEventListener('keyup', () => player.dx = 0);
+
+        function update() {
+            // プレイヤーの移動
+            player.x += player.dx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // 弾の自動発射
+            frameCount++;
+            if (frameCount % 30 === 0) {
+                bullets.push({ x: player.x + player.width / 2 - 2, y: player.y, width: 4, height: 10, speed: 7 });
+            }
+
+            // 弾の移動
+            for (let i = 0; i < bullets.length; i++) {
+                bullets[i].y -= bullets[i].speed;
+                if (bullets[i].y < 0) { bullets.splice(i, 1); i--; }
+            }
+
+            // 敵の移動
+            let moveDown = false;
+            aliens.forEach(a => {
+                if (a.status === 1) {
+                    a.x += 1 * alienDirection;
+                    if (a.x + a.width > canvas.width || a.x < 0) moveDown = true;
+                }
+            });
+
+            if (moveDown) {
+                alienDirection *= -1;
+                aliens.forEach(a => a.y += 20);
+            }
+
+            // 当たり判定
+            aliens.forEach(a => {
+                if (a.status === 1) {
+                    bullets.forEach((b, bIndex) => {
+                        if (b.x > a.x && b.x < a.x + a.width && b.y > a.y && b.y < a.y + a.height) {
+                            a.status = 0;
+                            bullets.splice(bIndex, 1);
+                            score += 10;
+                            scoreEl.innerText = score;
+                        }
+                    });
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // プレイヤー描画
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // 弾描画
+            ctx.fillStyle = 'yellow';
+            bullets.forEach(b => ctx.fillRect(b.x, b.y, b.width, b.height));
+
+            // 敵描画
+            ctx.fillStyle = 'red';
+            aliens.forEach(a => {
+                if (a.status === 1) ctx.fillRect(a.x, a.y, a.width, a.height);
+            });
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        initAliens();
+        loop();
+    </script>
+</body>
+</html>
